@@ -14,20 +14,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Extract project
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
           mkdir project
           unzip Secret_Prediction_Android_Starter.zip -d project
 
-      - name: Find Android project
+      - name: Find project
         run: |
-          ROOT=$(find project -name settings.gradle.kts -o -name settings.gradle | head -1)
-          if [ -z "$ROOT" ]; then
-            echo "Gradle project not found"
-            exit 1
-          fi
+          ROOT=$(find project \( -name settings.gradle.kts -o -name settings.gradle \) | head -1)
+          test -n "$ROOT" || exit 1
           echo "PROJECT_DIR=$(dirname "$ROOT")" >> $GITHUB_ENV
 
       - name: Setup Java
@@ -39,12 +36,24 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Fix Java target
+        run: |
+          cat > /tmp/java17.init.gradle <<'EOF'
+          allprojects {
+            tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+              sourceCompatibility = '17'
+              targetCompatibility = '17'
+            }
+          }
+          EOF
+
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug
+        run: gradle -I /tmp/java17.init.gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Secret-Prediction-APK
           path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
