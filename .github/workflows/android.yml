@@ -9,11 +9,42 @@ name: Build Android APK
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check files
+      - name: Extract Android project
         run: |
-          echo "Project files:"
-          ls -la
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir project
+          unzip Secret_Prediction_Android_Starter.zip -d project
+
+      - name: Find Android project
+        run: |
+          ROOT=$(find project -name settings.gradle.kts -o -name settings.gradle | head -1)
+          if [ -z "$ROOT" ]; then
+            echo "Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$ROOT")" >> $GITHUB_ENV
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Secret-Prediction-APK
+          path: '**/build/outputs/apk/debug/*.apk'
